@@ -1,0 +1,183 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/barlow-condensed-800.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: dark;
+  --background: #101215;
+  --panel: #171b20;
+  --rule: #30363e;
+  --bright: #f3f5f7;
+  --secondary: #aeb9c7;
+  --blue: #7bbcff;
+  --headings: "Barlow Condensed", "Arial Narrow", "Liberation Sans Narrow", Impact, sans-serif;
+  --body: Inter, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--bright);
+  background: radial-gradient(ellipse at 12% 0%, #20262d 0, transparent 54rem), var(--background);
+  font-family: var(--body);
+  min-width: 280px;
+}
+a { color: inherit; }
+[hidden] { display: none !important; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 5px; }
+
+.shell { width: min(100% - 5rem, 96rem); margin-inline: auto; }
+.topbar { background: #101316; border-bottom: 1px solid #333c46; }
+.topbar-inner {
+  min-height: 5.1rem;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 1rem;
+}
+.brand { display: flex; align-items: center; gap: .85rem; text-decoration: none; justify-self: start; }
+.brand b { display: block; font: 900 2rem/.9 var(--headings); letter-spacing: .13em; }
+.brand small { display: block; margin-top: .28rem; color: var(--secondary); font: 600 .62rem var(--mono); letter-spacing: .15em; }
+.brand-mark {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .18rem;
+  border: 1px solid #45719a;
+  background: linear-gradient(145deg, #274660, #172534);
+}
+.brand-mark i { height: 1rem; width: .2rem; transform: skew(-17deg); background: var(--blue); }
+.brand-mark i:last-child { opacity: .55; }
+nav { align-self: stretch; display: flex; gap: 1.8rem; }
+nav a {
+  align-content: center;
+  position: relative;
+  font-size: .92rem;
+  color: var(--secondary);
+  padding: 0 .36rem;
+  text-decoration: none;
+  font-weight: 700;
+}
+nav a:hover, nav a[aria-current] { color: var(--bright); }
+nav a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--blue); }
+.clock { justify-self: end; align-self: center; text-align: right; font-family: var(--mono); white-space: nowrap; }
+.clock time { display: block; font-size: clamp(.95rem, 1.8vw, 1.4rem); font-weight: 700; letter-spacing: -.04em; }
+.clock span { color: var(--secondary); font-size: .62rem; letter-spacing: .17em; }
+
+.board { display: grid; grid-template-columns: minmax(0, 1fr) clamp(16.5rem, 23vw, 23rem); align-items: start; gap: clamp(1.1rem, 2.8vw, 2.8rem); padding-block: clamp(1.8rem, 4vw, 4.8rem); }
+.workout-column, .workout-hero, .section-card { min-width: 0; }
+.workout-hero {
+  padding: clamp(1.4rem, 3.2vw, 3.3rem);
+  border: 1px solid #425064;
+  border-top: 3px solid var(--blue);
+  background:
+    linear-gradient(108deg, #1c2733 1%, #1c2631ed 58%, #212c39b8),
+    repeating-linear-gradient(-45deg, #39495a 0 1px, transparent 1px 8px);
+  box-shadow: 0 .65rem 1.8rem #0a0c0e66;
+  overflow-wrap: anywhere;
+}
+.eyebrow, .section-meta {
+  font: 700 .78rem var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--blue);
+  margin: 0;
+}
+.eyebrow span { display: inline-block; background: var(--blue); width: .55em; height: .55em; margin-right: .5rem; vertical-align: .13em; transform: rotate(45deg); }
+h1, h2, p { margin-top: 0; }
+h1 {
+  font: 900 clamp(3rem, 6.3vw, 7rem)/.96 var(--headings);
+  text-transform: uppercase;
+  margin: .55rem 0 .75rem;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.workout-date { display: block; color: #cbd6e3; font: 600 clamp(.8rem, 1.5vw, 1rem) var(--mono); }
+.hero-focus { margin: 1.05rem 0 0; max-width: 48rem; color: #e0e7ef; font-size: clamp(1rem, 1.7vw, 1.35rem); line-height: 1.5; }
+.workout-actions { margin: 1.15rem 0 0; font-weight: 700; }
+.workout-actions a { color: var(--blue); text-underline-offset: .2em; }
+.workout-sections { display: grid; gap: 1rem; margin-top: 1.5rem; }
+
+.section-card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  box-shadow: 0 .25rem 1.1rem #080a0e33;
+  overflow-wrap: anywhere;
+}
+.section-card header {
+  background: linear-gradient(90deg, #232c37, #1a212a);
+  border-bottom: 1px solid var(--rule);
+  border-left: 4px solid #7bbcff;
+  padding: 1rem clamp(1rem, 2.3vw, 2rem);
+}
+.section-card h2 { margin: 0; color: var(--bright); font: 850 clamp(1.85rem, 3.2vw, 3.3rem)/1 var(--headings); text-transform: uppercase; letter-spacing: .02em; }
+.section-meta { margin-top: .4rem; line-height: 1.45; }
+.section-body { padding: .45rem clamp(1rem, 2.3vw, 2rem) 1.25rem; }
+.instructions, .movements, .coaching-list { list-style: none; padding: 0; margin: 0; }
+.instructions { color: #d4deea; }
+.instructions li { padding-top: .62rem; }
+.instructions li, .movement-name { font-size: clamp(1.02rem, 2vw, 1.55rem); line-height: 1.38; }
+.movements { margin-top: .3rem; }
+.movements li { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; padding: .68rem 0; border-bottom: 1px solid #2a3038; align-items: baseline; }
+.movements li:last-child { border-bottom: 0; }
+.movement-name { font-weight: 690; }
+.prescription { text-align: right; color: var(--blue); font: 650 clamp(.76rem, 1.4vw, 1.1rem)/1.5 var(--mono); }
+.movement-detail { grid-column: 1 / -1; color: var(--secondary); font-size: .9rem; margin: .15rem 0 0; }
+.coaching {
+  margin-top: .8rem;
+  padding: .85rem 1rem;
+  color: #d7e0eb;
+  background: #11171e;
+  border-left: 2px solid #456585;
+}
+.coaching h3 { margin: 0 0 .4rem; color: var(--blue); font: 700 .74rem var(--mono); letter-spacing: .11em; text-transform: uppercase; }
+.coaching li { line-height: 1.5; margin: .3rem 0; font-size: clamp(.88rem, 1.5vw, 1.15rem); }
+.coaching b { color: var(--bright); }
+.legacy-frame { display: block; width: 100%; height: min(80vh, 55rem); margin-top: 1.4rem; border: 1px solid var(--rule); background: var(--panel); }
+.refresh-status { margin: 1rem 0; color: #f0c987; line-height: 1.45; }
+
+.archive { min-width: 0; border: 1px solid var(--rule); background: #15191e; }
+.archive-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem 1rem .9rem; border-bottom: 1px solid var(--rule); }
+.archive-heading h2 { margin: 0; font: 850 clamp(1.4rem, 2vw, 1.95rem)/1 var(--headings); text-transform: uppercase; letter-spacing: .035em; }
+.archive-heading span { color: var(--secondary); font: .78rem var(--mono); }
+.archive-list { list-style: none; margin: 0; padding: 0 .9rem; }
+.archive-list li + li { border-top: 1px solid #2a3038; }
+.archive-item { display: grid; grid-template-columns: 1fr auto; text-decoration: none; align-items: center; padding: .77rem .15rem; gap: .18rem .45rem; overflow-wrap: anywhere; }
+.archive-item:hover, .archive-item[aria-current] { color: var(--blue); }
+.archive-item time { grid-column: 1; font: 600 .71rem var(--mono); color: var(--secondary); }
+.archive-item b { grid-column: 1; font-size: .93rem; font-weight: 670; }
+.archive-item span { grid-row: 1 / span 2; grid-column: 2; color: var(--blue); }
+.archive-status { color: var(--secondary); margin: 1rem; font-size: .89rem; line-height: 1.4; }
+.archive-more { width: 100%; background: #1e252d; color: var(--blue); text-align: center; padding: .9rem; border: 0; border-top: 1px solid var(--rule); font-weight: 700; cursor: pointer; }
+.archive-more:hover { background: #263342; }
+
+@media (min-width: 92rem) {
+  .archive-heading, .archive-list { padding-inline: 1.35rem; }
+  .archive-item { padding-block: .95rem; }
+  .archive-item b { font-size: 1.03rem; }
+}
+@media (max-width: 805px) {
+  .shell { width: calc(100% - 2rem); }
+  .board { grid-template-columns: 1fr; padding-block: 1.6rem 2.2rem; }
+  .archive { margin-top: .55rem; }
+}
+@media (max-width: 440px) {
+  .topbar-inner { min-height: 4.2rem; gap: .35rem; grid-template-columns: auto 1fr auto; }
+  .brand { gap: .45rem; }
+  .brand b { font-size: 1.55rem; }
+  .brand small { font-size: .49rem; }
+  .brand-mark { width: 1.8rem; height: 1.8rem; }
+  nav { gap: .32rem; justify-content: center; }
+  nav a { font-size: .82rem; }
+  .clock span { font-size: .55rem; }
+  .movements li { grid-template-columns: 1fr; }
+  .prescription { text-align: left; }
+}

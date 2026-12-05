@@ -1,0 +1,89 @@
+{
+  "profile": {
+    "id": "garage",
+    "name": "Synthetic garage"
+  },
+  "equipment": [
+    {
+      "id": "sample-rower",
+      "name": "Sample rower",
+      "capabilities": ["row-erg"],
+      "quantity": 1
+    },
+    {
+      "id": "sample-dumbbells",
+      "name": "Sample dumbbells",
+      "capabilities": ["dumbbell"],
+      "quantity": 2,
+      "loads": [
+        {"capability": "dumbbell", "value": 25, "unit": "lb"},
+        {"capability": "dumbbell", "value": 35, "unit": "lb"}
+      ]
+    }
+  ],
+  "movements": [
+    {"id": "row", "name": "Row", "patterns": ["locomotion"], "muscleGroups": ["full-body"],
+      "alternatives": [{"capabilities": ["row-erg"]}]},
+    {"id": "air-squat", "name": "Air squat", "patterns": ["squat"], "muscleGroups": ["legs"],
+      "alternatives": [{"capabilities": []}]},
+    {"id": "goblet-squat", "name": "Goblet squat", "patterns": ["squat"], "muscleGroups": ["legs", "core"],
+      "alternatives": [{"capabilities": ["dumbbell"], "loadCapability": "dumbbell"},
+        {"capabilities": ["kettlebell"], "loadCapability": "kettlebell"}]},
+    {"id": "push-up", "name": "Push-up", "patterns": ["push"], "muscleGroups": ["chest", "shoulders"],
+      "alternatives": [{"capabilities": []}]},
+    {"id": "plank", "name": "Plank", "patterns": ["core"], "muscleGroups": ["core"],
+      "alternatives": [{"capabilities": []}]}
+  ],
+  "request": {
+    "schemaVersion": 1,
+    "requestId": "staging-steel-circuit-r1",
+    "kind": "publish_workout",
+    "payload": {
+      "context": {
+        "profileId": "garage",
+        "benchmarkId": "steel-circuit",
+        "plannedMinutes": 42,
+        "privateNotes": "Synthetic staging marker. Keep this in Sheets."
+      },
+      "display": {
+        "schemaVersion": 1,
+        "id": "staging-steel-circuit",
+        "revision": 1,
+        "date": "2030-11-03",
+        "title": "Steel Circuit",
+        "focus": "Leg strength and steady conditioning.",
+        "sections": [
+          {
+            "title": "Warm-up", "type": "warm-up", "rounds": 2,
+            "movements": [
+              {"movementId": "row", "name": "Row", "durationSeconds": 60, "intensity": "Easy"},
+              {"movementId": "air-squat", "name": "Air squat", "reps": 10},
+              {"movementId": "push-up", "name": "Push-up", "reps": 6}
+            ]
+          },
+          {
+            "title": "Strength", "type": "strength", "format": "strength", "intervalSeconds": 120,
+            "movements": [
+              {"movementId": "goblet-squat", "name": "Goblet squat", "sets": 5, "reps": 6, "weight": {"value": 35, "unit": "lb"}}
+            ],
+            "intent": "Keep the tempo controlled and finish each set with two reps in reserve."
+          },
+          {
+            "title": "Conditioning", "type": "conditioning", "format": "amrap", "durationSeconds": 840,
+            "movements": [
+              {"movementId": "row", "name": "Row", "distance": {"value": 250, "unit": "m"}},
+              {"movementId": "goblet-squat", "name": "Goblet squat", "reps": 12, "weight": {"value": 25, "unit": "lb"}},
+              {"movementId": "push-up", "name": "Push-up", "reps": 8, "scaling": "Use an elevated surface."}
+            ],
+            "pacing": "Keep the first two rounds at a pace you can repeat.",
+            "stimulus": "Steady output with short transitions."
+          },
+          {
+            "title": "Accessories", "type": "accessory", "optional": true,
+            "movements": [{"movementId": "plank", "name": "Plank", "sets": 3, "durationSeconds": 30, "restSeconds": 30}]
+          }
+        ]
+      }
+    }
+  }
+}
