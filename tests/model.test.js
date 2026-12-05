@@ -49,6 +49,11 @@ test('date-based selection ignores future and prior days; an empty schedule is v
   assert.throws(() => m.schedule({ schemaVersion: 1, workouts: [display, { ...display, id: 'other' }] }), /duplicate/);
 });
 
+test('canonical JSON preserves literal prototype-named keys while sorting nested objects', () => {
+  const value = JSON.parse('{"z":[{"b":2,"a":1}],"__proto__":{"note":"literal"},"constructor":0}');
+  assert.equal(m.canonical(value), '{"__proto__":{"note":"literal"},"constructor":0,"z":[{"a":1,"b":2}]}');
+});
+
 test('catalog enforces weights and capabilities, with temporary and bodyweight options', () => {
   const { equipment, movements } = fixture;
   const squat = movements.find(move => move.id === 'goblet-squat');

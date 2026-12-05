@@ -83,7 +83,7 @@ function createCarlQueue(m, coach) {
         const programming = payload.context || {};
         const latest = store.latestWorkout(display.id, display.date);
         m.check(!latest || (latest.id === display.id && latest.date === display.date), 'Date or workout ID is already in use');
-        m.check(display.revision === (latest?.revision || 0) + 1, 'Revision must follow the latest accepted revision');
+        m.check(display.revision === (latest ? latest.revision : 0) + 1, 'Revision must follow the latest accepted revision');
         coach.validatePlan(display, programming, programming.temporaryEquipment ? [] : store.inventory(programming.profileId), store.movements());
         store.add(receipt);
       } else if (req.kind === 'import_legacy') {
@@ -150,7 +150,7 @@ function createCarlQueue(m, coach) {
       write(status, req.requestId);
     } catch (error) {
       if (error instanceof m.ValidationError) {
-        write('rejected', req?.requestId || '', error.message);
+        write('rejected', req ? req.requestId : '', error.message);
       } else if (error instanceof PublishError) {
         const retry = error.retryable && attempts < MAX_ATTEMPTS;
         const when = new Date(now.getTime() + Math.min(60, 5 * 2 ** (attempts - 1)) * 60000);
@@ -172,8 +172,8 @@ function createCarlQueue(m, coach) {
     if ((existing && existing.id !== next.id) || (sameId && sameId.date !== next.date)) {
       throw new PublishError('Public schedule contains a conflicting workout ID or date', false);
     }
-    if (existing?.revision > next.revision) return { status: 'superseded' };
-    if (existing?.revision === next.revision) {
+    if (existing && existing.revision > next.revision) return { status: 'superseded' };
+    if (existing && existing.revision === next.revision) {
       if (m.canonical(existing) !== m.canonical(next)) {
         throw new PublishError('Public schedule contains different content at the same revision', false);
       }

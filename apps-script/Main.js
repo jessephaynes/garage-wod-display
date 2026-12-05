@@ -35,12 +35,8 @@ function installCarlTrigger() {
   });
 }
 
-function carlToday(now) {
-  return Utilities.formatDate(now, CarlModel.TIME_ZONE, 'yyyy-MM-dd');
-}
-
 function refreshCarlContext(store, coach, now) {
-  const today = carlToday(now);
+  const today = CarlModel.calendarDate(now);
   const lookbacks = parseCarlCell(store.settings.lookback_days, 'Settings lookback_days');
   CarlModel.list(lookbacks, 'lookback_days', 12, 1);
   CarlModel.check(new Set(lookbacks).size === lookbacks.length, 'Lookback windows must be unique');
@@ -82,14 +78,14 @@ function processCarlQueue() {
     try {
       for (const row of store.queueRows()) {
         if (processed >= 12 || Date.now() - now.getTime() > 4 * 60000) break;
-        if (queue.process(row, { store, github, today: carlToday }, new Date())) processed++;
+        if (queue.process(row, { store, github, today: CarlModel.calendarDate }, new Date())) processed++;
       }
     } catch (_error) {
       store.log(now, 'halted', '', 'Queue processing stopped unexpectedly. Inspect the Apps Script run and CarlProd tab configuration.');
       // A sanitized failure allows Apps Script to notify the trigger owner.
       throw new Error('Carl queue stopped unexpectedly. See OpsLog in CarlProd.');
     }
-    if (processed || !store.contexts().length || store.contexts()[0][1] !== carlToday(now)) refreshCarlContext(store, coach, now);
+    if (processed || !store.contexts().length || store.contexts()[0][1] !== CarlModel.calendarDate(now)) refreshCarlContext(store, coach, now);
     return processed;
   });
 }

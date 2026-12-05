@@ -50,8 +50,12 @@ var CarlModel = (() => {
   }
 
   function calendarDate(instant = new Date()) {
-    chicagoDateFormat ||= new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
-    const parts = Object.fromEntries(chicagoDateFormat.formatToParts(instant).map(part => [part.type, part.value]));
+    if (typeof Utilities !== 'undefined') return Utilities.formatDate(instant, TIME_ZONE, 'yyyy-MM-dd');
+    if (!chicagoDateFormat) {
+      chicagoDateFormat = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+    }
+    const parts = {};
+    for (const part of chicagoDateFormat.formatToParts(instant)) parts[part.type] = part.value;
     return parts.year + '-' + parts.month + '-' + parts.day;
   }
 
@@ -109,7 +113,7 @@ var CarlModel = (() => {
       list(s.movements, at + '.movements', 40);
       s.movements.forEach((m, i) => movement(m, at + '.movements[' + i + ']'));
     }
-    check(s.instructions?.length || s.movements?.length, at + ' needs instructions or movements');
+    check((s.instructions && s.instructions.length) || (s.movements && s.movements.length), at + ' needs instructions or movements');
     prescription(s, at);
     optionalTexts(s, ['goal', 'stimulus', 'pacing', 'intent'], at);
   }
@@ -150,7 +154,9 @@ var CarlModel = (() => {
   function canonical(value) {
     return JSON.stringify(value, (_key, item) => {
       if (item && typeof item === 'object' && !Array.isArray(item)) {
-        return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+        const sorted = Object.create(null);
+        for (const key of Object.keys(item).sort()) sorted[key] = item[key];
+        return sorted;
       }
       return item;
     });

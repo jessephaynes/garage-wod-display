@@ -42,6 +42,7 @@ function simulatedGitHub() {
     raw: initial,
     requests: [],
     statuses: [],
+    responseHeaders: {},
     sha: 'a'.repeat(40),
     encode: raw => Buffer.from(raw).toString('base64'),
     decode: raw => Buffer.from(raw, 'base64').toString('utf8'),
@@ -49,7 +50,7 @@ function simulatedGitHub() {
       this.requests.push({ url, options });
       const status = this.statuses.shift() || 200;
       const respond = (code, value) => ({ getResponseCode: () => code,
-        getContentText: () => JSON.stringify(value), getAllHeaders: () => ({}) });
+        getContentText: () => JSON.stringify(value), getAllHeaders: () => this.responseHeaders });
       if (status !== 200) return respond(status, { abuseSecret: 'response-must-never-be-logged' });
       if (options.method === 'get') {
         return respond(200, { type: 'file', sha: this.sha, encoding: 'base64',
@@ -245,7 +246,7 @@ test('private plans, actual results, correction events, strength and imports nev
   assert.deepEqual(h.store().workouts().map(row => row.status), ['planned', 'unconfirmed_historical']);
 });
 
-test('packaged Apps Script loads without Node modules and runs its configured trigger entry point', () => {
+test('all six packaged modules avoid newer operators and run with simulated Apps Script services', () => {
   const { execFileSync } = require('node:child_process');
   const fs = require('node:fs');
   const path = require('node:path');
@@ -262,11 +263,14 @@ test('packaged Apps Script loads without Node modules and runs its configured tr
       CARL_GITHUB_TOKEN: 'synthetic-token'
     };
     const triggers = [];
+    let currentTime = before;
     const clock = new Proxy(Date, {
-      construct: (target, args) => new target(...(args.length ? args : [due]))
+      construct: (target, args) => new target(...(args.length ? args : [currentTime])),
+      get: (target, key) => key === 'now' ? () => currentTime.getTime() : target[key]
     });
     const context = vm.createContext({
       Date: clock,
+      Intl: undefined,
       SpreadsheetApp: { openById: id => {
         assert.equal(id, 'synthetic-sheet');
         return db;
@@ -288,13 +292,24 @@ test('packaged Apps Script loads without Node modules and runs its configured tr
           assert.equal(format, 'yyyy-MM-dd');
           return m.calendarDate(value);
         },
-        base64Encode: server.encode,
+        base64Encode: (text, charset) => {
+          assert.equal(charset, 'UTF-8');
+          return server.encode(text);
+        },
         base64Decode: data => Buffer.from(data, 'base64'),
-        newBlob: bytes => ({ getDataAsString: () => bytes.toString('utf8') })
+        newBlob: bytes => ({ getDataAsString: charset => {
+          assert.equal(charset, 'UTF-8');
+          return bytes.toString('utf8');
+        } })
       }
     });
-    for (const name of fs.readdirSync(packageDir).filter(name => name.endsWith('.gs'))) {
-      vm.runInContext(fs.readFileSync(path.join(packageDir, name), 'utf8'), context, { filename: name });
+    vm.runInContext('Object.fromEntries = undefined; Array.prototype.flatMap = undefined;', context);
+    const modules = fs.readdirSync(packageDir).filter(name => name.endsWith('.gs'));
+    assert.deepEqual(modules, ['Coach.gs', 'GitHub.gs', 'Main.gs', 'Model.gs', 'Queue.gs', 'Store.gs']);
+    for (const name of modules) {
+      const source = fs.readFileSync(path.join(packageDir, name), 'utf8');
+      assert.doesNotMatch(source, /\?\.(?!\d)|\?\?|\|\|=|&&=/, name + ' uses a newer operator');
+      vm.runInContext(source, context, { filename: name });
     }
     context.initializeCarlProd();
     context.installCarlTrigger();
@@ -302,9 +317,30 @@ test('packaged Apps Script loads without Node modules and runs its configured tr
     assert.equal(triggers.length, 1);
     for (const item of fixture.equipment) db.getSheetByName('Equipment').appendRow([item.id, 'garage', JSON.stringify(item)]);
     for (const item of fixture.movements) db.getSheetByName('Movements').appendRow([item.id, JSON.stringify(item)]);
-    db.getSheetByName('Queue').appendRow([JSON.stringify(publish)]);
+    const queue = db.getSheetByName('Queue');
+    const display = { ...plan, title: 'Démo · Circuit d’acier' };
+    const request = JSON.stringify({ ...publish, payload: { ...publish.payload, display } });
+    queue.appendRow([request]);
+    queue.appendRow(['{ malformed']);
+    assert.equal(context.processCarlQueue(), 2);
+    assert.deepEqual(queue.rows.slice(1).map(row => row[2]), ['scheduled', 'rejected']);
+    assert.equal(server.requests.length, 0);
+
+    currentTime = due;
+    server.statuses.push(403);
+    server.responseHeaders = { 'Retry-After': '60' };
     assert.equal(context.processCarlQueue(), 1);
-    assert.equal(JSON.parse(server.raw).workouts[0].title, plan.title);
+    assert.equal(queue.rows[1][2], 'retry');
+    assert.equal('payload' in server.requests[0].options, false);
+
+    currentTime = new Date(due.getTime() + 5 * 60000);
+    assert.equal(context.processCarlQueue(), 1);
+    assert.equal(queue.rows[1][2], 'published');
+    assert.equal(server.requests[2].options.contentType, 'application/json');
+    assert.equal(JSON.parse(server.raw).workouts[0].title, display.title);
+    queue.appendRow([request]);
+    assert.equal(context.processCarlQueue(), 1);
+    assert.equal(server.requests.filter(call => call.options.method === 'put').length, 1);
     const summaries = db.getSheetByName('CoachContext').rows.slice(1);
     assert.deepEqual(summaries.map(row => row[0]), [2, 7, 30, 90]);
     assert.equal(JSON.parse(summaries[0][3]).performedCount, 0);
