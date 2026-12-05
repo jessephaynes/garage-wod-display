@@ -58,15 +58,23 @@ function createCarlCoach(m) {
     return Math.abs(kg(a) - kg(b)) <= 0.05;
   }
 
+  function collectUnique(items, values) {
+    const unique = new Set();
+    for (const item of items) {
+      for (const value of values(item)) unique.add(value);
+    }
+    return unique;
+  }
+
   function compatibleOptions(move, inventory, weight) {
-    const capabilities = new Set(inventory.flatMap(item => item.capabilities));
+    const capabilities = collectUnique(inventory, item => item.capabilities);
     return move.alternatives.filter(option => {
       if (!option.capabilities.every(cap => capabilities.has(cap))) return false;
       if (!weight || !option.loadCapability) return true;
       const providers = inventory.filter(item => item.capabilities.includes(option.loadCapability));
       // An omitted load inventory leaves the weight for Carl to verify conversationally.
       return providers.some(item => {
-        const loads = item.loads?.filter(load => load.capability === option.loadCapability) || [];
+        const loads = (item.loads || []).filter(load => load.capability === option.loadCapability);
         return !loads.length || loads.some(load => sameLoad(load, weight));
       });
     });
@@ -74,7 +82,7 @@ function createCarlCoach(m) {
 
   function validatePlan(display, context, inventory, catalog) {
     const byId = new Map(catalog.map(item => [item.id, movement(item)]));
-    const available = (context.temporaryEquipment ?? inventory).map(equipment);
+    const available = (context.temporaryEquipment != null ? context.temporaryEquipment : inventory).map(equipment);
     for (const piece of display.sections) {
       for (const prescribed of piece.movements || []) {
         const move = byId.get(prescribed.movementId);
@@ -135,7 +143,8 @@ function createCarlCoach(m) {
       });
     }
     if (value.status === 'skipped') {
-      m.check(['minutes', 'timeSeconds', 'rounds', 'reps'].every(key => value[key] === undefined) && !value.movements?.length,
+      m.check(['minutes', 'timeSeconds', 'rounds', 'reps'].every(key => value[key] === undefined)
+        && (!value.movements || !value.movements.length),
         'A skipped workout cannot contain performance metrics');
     }
   }
@@ -188,13 +197,14 @@ function createCarlCoach(m) {
     };
     for (const r of performed) {
       const plan = workoutByRevision.get(r.workoutId + '/' + r.workoutRevision);
-      const benchmark = r.benchmarkId || plan?.context?.benchmarkId;
+      const benchmark = r.benchmarkId || (plan && plan.context && plan.context.benchmarkId);
       if (benchmark) benchmarkResults.push({ benchmarkId: benchmark, result: r });
-      for (const format of new Set((plan?.display.sections || []).map(section => section.format).filter(Boolean))) increment(formats, format);
-      const duration = r.minutes ?? (r.timeSeconds === undefined ? undefined : r.timeSeconds / 60);
+      const sections = plan ? plan.display.sections : [];
+      for (const format of new Set(sections.map(section => section.format).filter(Boolean))) increment(formats, format);
+      const duration = r.minutes != null ? r.minutes : (r.timeSeconds === undefined ? undefined : r.timeSeconds / 60);
       if (duration === undefined) missingDurations++;
       else increment(timeDomains, duration < 10 ? '0–10 min' : duration < 20 ? '10–20 min' : duration < 40 ? '20–40 min' : '40+ min');
-      if (!r.movements?.length) {
+      if (!r.movements || !r.movements.length) {
         unreported.push(r.id);
         continue;
       }
@@ -202,10 +212,10 @@ function createCarlCoach(m) {
       if (ids.length > 1) combinations.push({ date: r.date, resultId: r.id, movements: ids });
       for (const id of ids) increment(movementFrequency, id);
       const classifications = ids.map(id => catalog.get(id)).filter(Boolean);
-      for (const pattern of new Set(classifications.flatMap(move => move.patterns))) increment(movementPatterns, pattern);
-      for (const group of new Set(classifications.flatMap(move => move.muscleGroups))) increment(muscleGroups, group);
+      for (const pattern of collectUnique(classifications, move => move.patterns)) increment(movementPatterns, pattern);
+      for (const group of collectUnique(classifications, move => move.muscleGroups)) increment(muscleGroups, group);
       // A single equipment option gives a known classification. Alternative choices stay unspecified.
-      for (const cap of new Set(classifications.flatMap(move => move.alternatives.length === 1 ? move.alternatives[0].capabilities : []))) {
+      for (const cap of collectUnique(classifications, move => move.alternatives.length === 1 ? move.alternatives[0].capabilities : [])) {
         increment(equipmentCapabilities, cap);
       }
       for (const move of r.movements) {
@@ -220,7 +230,7 @@ function createCarlCoach(m) {
     const upcoming = [...latestPlans.values()].filter(w => w.date >= today && w.date <= m.shiftDate(today, lookbackDays - 1))
       .sort((a, b) => a.date.localeCompare(b.date)).map(w => ({ id: w.id, date: w.date, title: w.display.title,
         revision: w.revision, status: w.status, formats: w.display.sections.map(section => section.format).filter(Boolean),
-        movements: [...new Set(w.display.sections.flatMap(section => (section.movements || []).map(move => move.movementId)))] }));
+        movements: [...collectUnique(w.display.sections, section => (section.movements || []).map(move => move.movementId))] }));
     return { first, today, lookbackDays, performedCount: performed.length, skippedCount: recent.length - performed.length,
       unreportedMovementResultIds: unreported, missingDurations, movementFrequency, movementPatterns, muscleGroups,
       equipmentCapabilities, combinations, repetitions, volumeByMovement, timeDomains, linkedPlanFormats: formats,

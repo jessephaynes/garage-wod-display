@@ -124,7 +124,7 @@ function createCarlStore(spreadsheet, flush) {
     if (count < 1) return [];
     const formulas = sheets.Queue.getRange(2, 1, count, 1).getFormulas();
     return read('Queue').map(([raw, , status, attempts, nextAttemptAt], i) =>
-      ({ row: i + 2, raw, formula: formulas[i]?.[0], status, attempts, nextAttemptAt }));
+      ({ row: i + 2, raw, formula: formulas[i] && formulas[i][0], status, attempts, nextAttemptAt }));
   }
 
   function add({ kind, requestId, payload, createdAt }) {

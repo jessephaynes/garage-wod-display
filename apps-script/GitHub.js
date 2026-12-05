@@ -13,17 +13,21 @@ function createCarlGitHub(config, client, m, queue) {
   const { PublishError } = queue;
 
   function call(method, url, payload) {
+    const options = { method, headers, muteHttpExceptions: true, followRedirects: false };
+    if (payload !== undefined) {
+      options.payload = payload;
+      options.contentType = 'application/json';
+    }
     let response;
     try {
-      response = client.fetch(url, { method, payload, headers, contentType: 'application/json',
-        muteHttpExceptions: true, followRedirects: false });
+      response = client.fetch(url, options);
     } catch (_error) {
       throw new PublishError('GitHub connection failed', true);
     }
     const code = response.getResponseCode();
     if (code >= 200 && code < 300) return response;
-    const allHeaders = Object.entries(response.getAllHeaders()).map(([key, value]) => [key.toLowerCase(), String(value)]);
-    const responseHeaders = Object.fromEntries(allHeaders);
+    const responseHeaders = Object.create(null);
+    for (const [key, value] of Object.entries(response.getAllHeaders())) responseHeaders[key.toLowerCase()] = String(value);
     const limited = code === 403 && (responseHeaders['x-ratelimit-remaining'] === '0' || responseHeaders['retry-after']);
     const retry = limited || [408, 409, 429].includes(code) || code >= 500;
     throw new PublishError('GitHub ' + method.toUpperCase() + ' returned HTTP ' + code, retry);
