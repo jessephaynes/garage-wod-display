@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Carl · Garage WOD</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="model.js"></script>
+  <script defer src="render.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="./" aria-label="Carl garage workout, today">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><b>CARL</b><small>GARAGE WOD</small></span>
+      </a>
+      <nav aria-label="Workout views">
+        <a href="./" id="today-link" aria-current="page">Today</a>
+        <a href="#archive">Archive</a>
+      </nav>
+      <div class="clock" aria-label="Chicago local time">
+        <time id="clock">–:–</time>
+        <span>CHICAGO</span>
+      </div>
+    </div>
+  </header>
+  <main class="shell board" id="top">
+    <div class="workout-column">
+      <div id="workout" data-state="loading" aria-busy="true">
+        <header class="workout-hero">
+          <p class="eyebrow"><span></span> Today’s workout</p>
+          <h1>Loading workout</h1>
+        </header>
+      </div>
+      <p id="refresh-status" class="refresh-status" role="status" hidden></p>
+      <noscript><p class="refresh-status">Enable JavaScript to load the workout and archive.</p></noscript>
+    </div>
+    <aside id="archive" class="archive" aria-labelledby="archive-title">
+      <div class="archive-heading">
+        <h2 id="archive-title">Workout archive</h2>
+        <span id="archive-count"></span>
+      </div>
+      <ul id="archive-list" class="archive-list"></ul>
+      <p id="archive-status" class="archive-status" role="status">Loading archived workouts</p>
+      <button id="archive-more" class="archive-more" type="button" hidden></button>
+    </aside>
+  </main>
+</body>
+</html>
