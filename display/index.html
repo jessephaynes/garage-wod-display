@@ -20,34 +20,33 @@
       </a>
       <nav aria-label="Workout views">
         <a href="./" id="today-link" aria-current="page">Today</a>
-        <a href="#archive">Archive</a>
+        <a href="./#archive" id="archive-link">Archive</a>
       </nav>
       <div class="clock" aria-label="Chicago local time">
         <time id="clock">–:–</time>
-        <span>CHICAGO</span>
+        <time id="board-date"></time>
       </div>
     </div>
   </header>
-  <main class="shell board" id="top">
-    <div class="workout-column">
+  <main class="shell board">
+    <div id="workout-view" tabindex="-1">
       <div id="workout" data-state="loading" aria-busy="true">
         <header class="workout-hero">
-          <p class="eyebrow"><span></span> Today’s workout</p>
           <h1>Loading workout</h1>
         </header>
       </div>
       <p id="refresh-status" class="refresh-status" role="status" hidden></p>
       <noscript><p class="refresh-status">Enable JavaScript to load the workout and archive.</p></noscript>
     </div>
-    <aside id="archive" class="archive" aria-labelledby="archive-title">
+    <section id="archive-view" class="archive" aria-labelledby="archive-title" tabindex="-1" hidden>
       <div class="archive-heading">
-        <h2 id="archive-title">Workout archive</h2>
+        <h1 id="archive-title">Workout archive</h1>
         <span id="archive-count"></span>
       </div>
       <ul id="archive-list" class="archive-list"></ul>
       <p id="archive-status" class="archive-status" role="status">Loading archived workouts</p>
       <button id="archive-more" class="archive-more" type="button" hidden></button>
-    </aside>
+    </section>
   </main>
 </body>
 </html>

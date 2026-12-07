@@ -1,71 +1,99 @@
 (() => {
   const { calendarDate, schedule, selectWorkout, date, text, canonical, MAX_SCHEDULE_CHARS, TIME_ZONE } = CarlModel;
   const root = document.querySelector('#workout');
+  const workoutView = document.querySelector('#workout-view');
   const refreshStatus = document.querySelector('#refresh-status');
+  const archiveView = document.querySelector('#archive-view');
   const archiveList = document.querySelector('#archive-list');
   const archiveCount = document.querySelector('#archive-count');
   const archiveStatus = document.querySelector('#archive-status');
   const more = document.querySelector('#archive-more');
   const todayLink = document.querySelector('#today-link');
+  const archiveLink = document.querySelector('#archive-link');
   const clock = document.querySelector('#clock');
+  const boardDate = document.querySelector('#board-date');
   const clockFormat = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' });
+  const dateFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
   const PAGE_SIZE = 8;
   let visible = PAGE_SIZE;
   let today = calendarDate();
   let scheduled;
   let legacy;
+  let legacyWorkout;
   let scheduleError = false;
   let archiveError = false;
-  let loaded = false;
-  let inFlight = false;
+  let scheduleLoaded = false;
+  let schedulePending = false;
+  let archivePending = false;
   let shownWorkout = '';
   let shownArchive = '';
 
-  function selectedDay() {
-    const value = new URLSearchParams(location.search).get('date');
-    if (value) {
-      try { return date(value); } catch (_error) { return today; }
-    }
-    return today;
+  const selectedDay = (() => {
+    try { return date(new URLSearchParams(location.search).get('date')); } catch (_error) { return null; }
+  })();
+
+  function browsingArchive() {
+    return location.hash === '#archive';
   }
 
-  function render() {
-    const day = selectedDay();
-    const workout = day <= today && scheduled ? selectWorkout(scheduled, day) : undefined;
-    const old = day < today ? legacy?.find(item => item.date === day) : undefined;
-    const status = !loaded ? 'loading' : !scheduled && (day === today || !old) ? 'offline' :
-      day === today ? 'empty' : 'archive-missing';
-    const view = { day, today, workout, legacy: old, status };
-    const key = canonical(view);
-    if (key !== shownWorkout) {
-      CarlRender.show(root, view);
-      shownWorkout = key;
-    }
-    refreshStatus.hidden = !scheduleError || !scheduled;
-    refreshStatus.textContent = 'Refresh delayed. Showing the latest verified schedule.';
-    if (day === today) todayLink.setAttribute('aria-current', 'page');
-    else todayLink.removeAttribute('aria-current');
-
+  function renderArchive() {
     const items = new Map((legacy || []).map(item => [item.date, item]));
-    // A planned future workout can exist in public JSON without appearing in today's interface.
     for (const item of scheduled?.workouts || []) {
       if (item.date <= today) items.set(item.date, { date: item.date, title: item.title });
     }
     const archive = [...items.values()].filter(item => item.date <= today).sort((a, b) => b.date.localeCompare(a.date));
-    const archiveKey = canonical({ day, visible, archive });
+    const page = archive.slice(0, visible);
+    const archiveKey = canonical(page);
     if (archiveKey !== shownArchive) {
-      CarlRender.archiveItems(archiveList, archive.slice(0, visible), day);
+      const focused = archiveList.contains(document.activeElement) && document.activeElement.getAttribute('href');
+      CarlRender.archiveItems(archiveList, page);
+      if (focused) {
+        const entry = [...archiveList.querySelectorAll('a')].find(link => link.getAttribute('href') === focused);
+        (entry || archiveView).focus({ preventScroll: true });
+      }
       shownArchive = archiveKey;
     }
-    archiveCount.textContent = archive.length ? String(archive.length) : '';
+    archiveCount.textContent = archive.length ? archive.length + ' workouts' : '';
     more.hidden = archive.length <= PAGE_SIZE;
     more.textContent = visible < archive.length ? 'Show more workouts' : 'Show recent workouts';
-    archiveStatus.hidden = !!archive.length;
-    archiveStatus.textContent = !loaded ? 'Loading archived workouts' :
-      archiveError ? 'The archive is temporarily unavailable.' : 'No archived workouts yet.';
+    archiveStatus.hidden = Boolean(archive.length);
+    archiveStatus.textContent = !scheduleLoaded || archivePending ? 'Loading archived workouts' :
+      archiveError || scheduleError ? 'The archive is temporarily unavailable.' : 'No archived workouts yet.';
   }
 
-  async function getData(url, maxLength) {
+  function render() {
+    const archiveOpen = browsingArchive();
+    workoutView.hidden = archiveOpen;
+    archiveView.hidden = !archiveOpen;
+    if (archiveOpen || selectedDay) {
+      archiveLink.setAttribute('aria-current', 'page');
+      todayLink.removeAttribute('aria-current');
+    } else {
+      todayLink.setAttribute('aria-current', 'page');
+      archiveLink.removeAttribute('aria-current');
+    }
+    if (archiveOpen) {
+      renderArchive();
+      return;
+    }
+
+    const day = selectedDay || today;
+    const workout = day <= today && scheduled ? selectWorkout(scheduled, day) : undefined;
+    const old = scheduleLoaded && !workout && day < today ? legacy?.find(item => item.date === day) : undefined;
+    const status = !scheduleLoaded || (!workout && day < today && archivePending) ? 'loading' :
+      (!scheduled || (day < today && archiveError)) && !old ? 'offline' : day === today ? 'empty' : 'archive-missing';
+    if (old && (!legacyWorkout || legacyWorkout.day !== day)) void loadLegacyWorkout(day);
+    const legacyContent = old && legacyWorkout?.content;
+    const view = { day, archived: Boolean(selectedDay), workout, legacy: old, status };
+    const key = canonical({ ...view, legacyReady: Boolean(legacyContent) });
+    if (key !== shownWorkout) {
+      CarlRender.show(root, { ...view, legacyContent });
+      shownWorkout = key;
+    }
+    refreshStatus.hidden = !scheduleError || !scheduled || Boolean(old);
+  }
+
+  async function getText(url, maxLength) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
@@ -73,7 +101,7 @@
       if (!response.ok) throw new Error('Workout data unavailable');
       const raw = await response.text();
       if (raw.length > maxLength) throw new Error('Workout data exceeds the size limit');
-      return JSON.parse(raw);
+      return raw;
     } finally {
       clearTimeout(timeout);
     }
@@ -91,20 +119,49 @@
     return value;
   }
 
-  async function refresh() {
-    if (inFlight) return;
-    inFlight = true;
-    const [latest, archive] = await Promise.allSettled([
-      getData('data/schedule.json', MAX_SCHEDULE_CHARS).then(schedule),
-      legacy ? Promise.resolve(legacy) : getData('data/legacy.json', 100000).then(archiveIndex)
-    ]);
-    if (latest.status === 'fulfilled') scheduled = latest.value;
-    if (archive.status === 'fulfilled') legacy = archive.value;
-    scheduleError = latest.status === 'rejected';
-    archiveError = archive.status === 'rejected';
-    loaded = true;
-    inFlight = false;
+  async function loadLegacyWorkout(day) {
+    const entry = { day };
+    legacyWorkout = entry;
+    try {
+      entry.content = CarlRender.legacySections(await getText('../wods/' + day + '.html', 100000));
+    } catch (_error) {
+      entry.content = [];
+    }
     render();
+  }
+
+  async function refreshSchedule() {
+    if (schedulePending) return;
+    schedulePending = true;
+    try {
+      scheduled = schedule(JSON.parse(await getText('data/schedule.json', MAX_SCHEDULE_CHARS)));
+      scheduleError = false;
+    } catch (_error) {
+      scheduleError = true;
+    } finally {
+      scheduleLoaded = true;
+      schedulePending = false;
+      render();
+    }
+  }
+
+  async function refreshArchive() {
+    if (legacy || archivePending || (!browsingArchive() && (!selectedDay || selectedDay >= today))) return;
+    archivePending = true;
+    try {
+      legacy = archiveIndex(JSON.parse(await getText('data/legacy.json', 100000)));
+      archiveError = false;
+    } catch (_error) {
+      archiveError = true;
+    } finally {
+      archivePending = false;
+      render();
+    }
+  }
+
+  function refresh() {
+    void refreshSchedule();
+    void refreshArchive();
   }
 
   function updateClock() {
@@ -112,10 +169,14 @@
     clock.textContent = clockFormat.format(now);
     clock.dateTime = now.toISOString();
     const localDay = calendarDate(now);
+    if (boardDate.dateTime !== localDay) {
+      boardDate.dateTime = localDay;
+      boardDate.textContent = dateFormat.format(new Date(localDay + 'T00:00:00Z'));
+    }
     if (localDay !== today) {
       today = localDay;
+      refresh();
       render();
-      void refresh();
     }
   }
 
@@ -124,17 +185,25 @@
     visible = more.textContent.startsWith('Show more') ? visible + PAGE_SIZE : PAGE_SIZE;
     render();
     if (archiveList.children.length > lastCount) archiveList.children[lastCount].firstElementChild.focus();
+    else archiveList.firstElementChild.firstElementChild.focus();
+  });
+  window.addEventListener('hashchange', () => {
+    void refreshArchive();
+    render();
+    window.scrollTo(0, 0);
+    (browsingArchive() ? archiveView : workoutView).focus({ preventScroll: true });
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       updateClock();
-      void refresh();
+      refresh();
     }
   });
   window.addEventListener('online', refresh);
+  refreshStatus.textContent = 'Refresh delayed. Showing the latest verified schedule.';
   updateClock();
+  refresh();
   render();
-  void refresh();
   setInterval(refresh, 60000);
   setInterval(updateClock, 1000);
 })();
