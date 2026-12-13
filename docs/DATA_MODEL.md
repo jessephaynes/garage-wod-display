@@ -1,5 +1,7 @@
 # CarlProd data model
 
+CarlProd remains private. Keep actual performance, profiles, equipment inventories, operational data and exports inside the authorized workspace. The only publication interface today is the validated workout prescription. See [data governance](SECURITY.md#data-governance) for the public, shareable and strictly private classifications.
+
 Each tab has a managed header row. Operational dates are `YYYY-MM-DD` in America/Chicago. Event timestamps are UTC ISO 8601. ISO date and JSON cells are literal text. Identifiers are stable lowercase ASCII starting with a letter or digit, with digits, underscores and hyphens, up to 80 characters.
 
 | Tab | Keys and records |

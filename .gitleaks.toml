@@ -1,0 +1,23 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "carl-pipedream-webhook"
+description = "Pipedream dispatch endpoint"
+regex = '''(?i)https?://([a-z0-9-]+)\.m\.pipedream\.(?:net|com)\b'''
+secretGroup = 1
+keywords = ["pipedream"]
+
+[[rules]]
+id = "carl-google-resource-link"
+description = "Google Sheets or Apps Script project or deployment URL"
+regex = '''(?i)https?://(?:docs\.google\.com/spreadsheets/d/|script\.google\.com/(?:macros/s/|(?:home/)?projects/))([a-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["google.com"]
+
+[[rules]]
+id = "carl-private-configuration"
+description = "Literal Apps Script credential or resource identifier"
+regex = '''(?i)\b(?:CARL_SPREADSHEET_ID|CARL_GITHUB_TOKEN|scriptId|spreadsheetId|deploymentId)["']?\s*[:=]\s*["']?([a-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["carl_spreadsheet_id", "carl_github_token", "scriptid", "spreadsheetid", "deploymentid"]

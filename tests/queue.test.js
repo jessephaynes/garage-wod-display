@@ -110,6 +110,45 @@ test('malformed, missing, unsafe or formula queue rows are rejected without side
   assert.equal(h.store().workouts().length, 0);
 });
 
+test('private fields at every display level are rejected before a queue publication', () => {
+  const h = harness();
+  const cases = [
+    ['privateNotes', display => display],
+    ['timeSeconds', display => display.sections[2]],
+    ['actualWeight', display => display.sections[1].movements[0]],
+    ['personalRecord', display => display.sections[1].movements[0].weight],
+    ['benchmarkScore', display => display.sections[2].movements[0].distance]
+  ];
+  const rows = cases.map(([field, target]) => {
+    const request = JSON.parse(JSON.stringify(publish));
+    target(request.payload.display)[field] = 'synthetic-private-field';
+    return h.enqueue(request);
+  });
+  h.drain(due);
+  assert.deepEqual(rows.map(row => h.status(row)), rows.map(() => 'rejected'));
+  assert.equal(h.server.requests.length, 0);
+  assert.equal(h.store().workouts().length, 0);
+  assert.deepEqual(JSON.parse(h.server.raw).workouts, []);
+});
+
+test('recognizable private text is rejected in a prescription and stays in private context when supplied there', () => {
+  const h = harness();
+  const contact = 'fictional-athlete@example.invalid';
+  const request = JSON.parse(JSON.stringify(publish));
+  request.payload.context.privateNotes = contact;
+  request.payload.display.sections[0].movements[0].notes = contact;
+  const rejected = h.enqueue(request);
+  delete request.payload.display.sections[0].movements[0].notes;
+  const accepted = h.enqueue(request);
+  h.drain(due);
+  assert.equal(h.status(rejected), 'rejected');
+  assert.equal(h.status(accepted), 'published');
+  assert.equal(h.store().workouts()[0].context.privateNotes, contact);
+  assert.equal(h.server.raw.includes(contact), false);
+  assert.equal(h.db.getSheetByName('Queue').rows[rejected - 1][6].includes(contact), false);
+  assert.deepEqual(JSON.parse(h.server.raw).workouts, [plan]);
+});
+
 test('future workout is stored privately before Chicago midnight and publish retry is idempotent', () => {
   const h = harness();
   const row = h.enqueue(publish);

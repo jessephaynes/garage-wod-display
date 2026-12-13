@@ -40,10 +40,10 @@ The baseline is commit [ef82fcc](https://github.com/jessephaynes/garage-wod-disp
 
 | Legacy behavior | Replacement |
 | --- | --- |
-| Dispatch payload fields embedded directly in a shell script with write access | Bounded JSON validated in Apps Script and written through a fixed REST path |
+| Legacy dispatch reads event fields as data and maintains a repository write token for rollback | Bounded JSON validated in Apps Script and written through a fixed REST path |
 | Raw AI HTML embedded in the current and archive pages | Strict workout contract and DOM text rendering |
 | Date-named files overwritten and repeated list options appended | Immutable private revisions and unique schedule selection by ID and date |
 | Last incoming workout became the home page | Chicago date selection independent of publication order |
 | Styling copied into archives and mass-rewritten by a second workflow | Shared styles, local font and static display assets |
 
-Both active legacy workflows are retained for coexistence and recovery. Retiring them remains a production cutover decision. The repository still serves historical HTML, so the legacy content and any information it already contains should be treated as public. Do not add results, inferred strength data or athlete records to it. See the [import audit](LEGACY_IMPORT.md) and [deployment runbook](DEPLOYMENT.md).
+Both active legacy workflows are retained for coexistence and recovery. The repository serves historical HTML as public content. Keep results, inferred strength data and athlete records in CarlProd. See the [security audit and retirement checklist](SECURITY.md), [import audit](LEGACY_IMPORT.md) and [deployment runbook](DEPLOYMENT.md).

@@ -9,6 +9,11 @@ var CarlModel = (() => {
   const DISTANCE_UNITS = ['m', 'km', 'mi', 'ft'];
   const COUNTS = ['sets', 'reps', 'rounds', 'calories', 'durationSeconds', 'timeCapSeconds', 'intervalSeconds', 'restSeconds'];
   const MAX_SCHEDULE_CHARS = 900000;
+  const PRIVATE_TEXT = [
+    /\b[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+\b/i,
+    /\b(?:docs\.google\.com\/spreadsheets\/d\/|script\.google\.com\/(?:macros\/s\/|(?:home\/)?projects\/)|[a-z0-9-]+\.m\.pipedream\.(?:net|com)\b|hooks\.slack\.com\/services\/|discord(?:app)?\.com\/api\/webhooks\/)/i,
+    /\b(?:github_pat_[A-Za-z0-9_]{22,}|gh[pousr]_[A-Za-z0-9]{36,}|AIza[A-Za-z0-9_-]{35})\b/
+  ];
   let chicagoDateFormat;
 
   class ValidationError extends Error {}
@@ -24,6 +29,11 @@ var CarlModel = (() => {
   function text(value, at, max = 240) {
     check(typeof value === 'string' && value.trim().length > 0 && value.length <= max
       && !/[<>\u0000-\u001f\u007f]/u.test(value), at + ' must be nonempty plain text within ' + max + ' characters');
+  }
+
+  function publicText(value, at, max) {
+    text(value, at, max);
+    check(!PRIVATE_TEXT.some(pattern => pattern.test(value)), at + ' contains a credential, private link or email address');
   }
 
   function id(value, at) {
@@ -73,13 +83,13 @@ var CarlModel = (() => {
 
   function optionalTexts(record, fields, at) {
     for (const field of fields) {
-      if (record[field] !== undefined) text(record[field], at + '.' + field, 500);
+      if (record[field] !== undefined) publicText(record[field], at + '.' + field, 500);
     }
   }
 
   function textArray(values, at) {
     list(values, at, 24);
-    values.forEach((line, i) => text(line, at + '[' + i + ']', 500));
+    values.forEach((line, i) => publicText(line, at + '[' + i + ']', 500));
   }
 
   function prescription(record, at) {
@@ -98,14 +108,14 @@ var CarlModel = (() => {
     object(m, ['movementId', 'name', 'weight', 'percent', 'distance', 'intensity', 'scaling', 'notes',
       'substitutions', 'optional', ...COUNTS], at);
     id(m.movementId, at + '.movementId');
-    text(m.name, at + '.name', 100);
+    publicText(m.name, at + '.name', 100);
     prescription(m, at);
   }
 
   function section(s, at) {
     object(s, ['title', 'type', 'format', 'instructions', 'movements', 'goal', 'stimulus', 'pacing', 'intent',
       'optional', 'intensity', 'scaling', 'notes', 'substitutions', ...COUNTS], at);
-    text(s.title, at + '.title', 80);
+    publicText(s.title, at + '.title', 80);
     choice(s.type, SECTION_TYPES, at + '.type');
     if (s.format !== undefined) choice(s.format, FORMATS, at + '.format');
     if (s.instructions !== undefined) textArray(s.instructions, at + '.instructions');
@@ -124,7 +134,7 @@ var CarlModel = (() => {
     id(w.id, 'workout.id');
     number(w.revision, 'workout.revision', 1, 99999, true);
     date(w.date, 'workout.date');
-    text(w.title, 'workout.title', 110);
+    publicText(w.title, 'workout.title', 110);
     optionalTexts(w, ['focus'], 'workout');
     list(w.sections, 'workout.sections', 16, 1);
     w.sections.forEach((s, i) => section(s, 'workout.sections[' + i + ']'));
