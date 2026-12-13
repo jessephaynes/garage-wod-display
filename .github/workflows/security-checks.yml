@@ -1,0 +1,49 @@
+name: Security checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Privacy and secret scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Gitleaks
+        run: |
+          archive="$RUNNER_TEMP/gitleaks_8.28.0_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Scan the tree and new commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          gitleaks dir --redact=100 --no-banner --ignore-gitleaks-allow .
+          range=HEAD
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" != 0000000000000000000000000000000000000000 ]]; then
+            range="$BASE_SHA..HEAD"
+          fi
+          gitleaks git --log-opts="--diff-merges=first-parent $range" --redact=100 --no-banner --ignore-gitleaks-allow
+
+      - name: Check the public data boundary and run regressions
+        env:
+          CARL_GITLEAKS: gitleaks
+        run: |
+          node tools/check-privacy.js
+          node --test tests/*.test.js
+          python3 -m unittest discover -s tests

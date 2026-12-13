@@ -4,6 +4,17 @@ on:
   repository_dispatch:
     types: [update_wod]
   workflow_dispatch:
+    inputs:
+      date:
+        description: Workout date (YYYY-MM-DD, defaults to today in Chicago)
+        type: string
+      title:
+        description: Public workout title (defaults to Garage WOD)
+        type: string
+      html_b64:
+        description: Base64-encoded public workout HTML
+        type: string
+        required: true
 
 jobs:
   update:
@@ -13,38 +24,42 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
 
       - name: Update WOD HTML
+        shell: bash
         run: |
-          # Configure Git identity for commit
-          git config --global user.name "GarageWODBot"
-          git config --global user.email "you@example.com"
-          
-          # --- 1. SETUP & DECODE ---
-          DATE="${{ github.event.client_payload.date }}"
-          TITLE="${{ github.event.client_payload.title }}"
+          # Read the dispatch event as data without substituting it into the shell or step logs.
+          DATE=$(jq -er '(.client_payload // .inputs).date // "" | strings' "$GITHUB_EVENT_PATH")
+          TITLE=$(jq -er '(.client_payload // .inputs).title // "" | strings' "$GITHUB_EVENT_PATH")
+          DATE=${DATE:-$(TZ=America/Chicago date +%F)}
+          if [[ ! "$DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! FORMATTED_DATE=$(date -d "$DATE" +%m-%d-%Y 2>/dev/null); then
+            echo 'Workout date must be a valid YYYY-MM-DD date.' >&2
+            exit 1
+          fi
+          TITLE=$(printf '%s' "${TITLE:-Garage WOD}" | python3 -c 'import html, sys; print(html.escape(sys.stdin.read()))')
 
-          if [ -z "$DATE" ]; then
-            DATE=$(date +%F)
+          TEMP_WOD=$(mktemp)
+          trap 'rm -f "$TEMP_WOD"' EXIT
+          if ! jq -er '(.client_payload // .inputs).html_b64 | strings | select(length > 0)' "$GITHUB_EVENT_PATH" | base64 --decode > "$TEMP_WOD"; then
+            echo 'Dispatch requires base64-encoded public workout HTML.' >&2
+            exit 1
           fi
 
-          if [ -z "$TITLE" ]; then
-            TITLE="Garage WOD"
-          fi
-
-          mkdir -p wods
-          echo "${{ github.event.client_payload.html_b64 }}" | base64 --decode > temp_wod.html
-          
           # SMART EXTRACTION: If ChatGPT sent a full HTML document, extract ONLY what is inside <body>
-          if grep -q "<body" temp_wod.html; then
-            LATEST_CONTENT=$(sed -n '/<body[^>]*>/,/<\/body>/p' temp_wod.html | sed -e '1d' -e '$d')
+          if grep -q "<body" "$TEMP_WOD"; then
+            LATEST_CONTENT=$(sed -n '/<body[^>]*>/,/<\/body>/p' "$TEMP_WOD" | sed -e '1d' -e '$d')
           else
-            LATEST_CONTENT=$(cat temp_wod.html)
+            LATEST_CONTENT=$(cat "$TEMP_WOD")
+          fi
+          if [[ -z "${LATEST_CONTENT//[[:space:]]/}" ]]; then
+            echo 'Dispatch contains no workout content.' >&2
+            exit 1
           fi
 
           # --- 2. CREATE THE NEW ARCHIVE PAGE ---
-          cat << EOF > wods/${DATE}.html
+          mkdir -p wods
+          cat << EOF > "wods/${DATE}.html"
           <!DOCTYPE html>
           <html lang="en">
           <head>
@@ -82,10 +97,8 @@ jobs:
           touch archive_list.txt
           cp archive_list.txt temp_archive.txt
 
-          FORMATTED_DATE=$(date -d "$DATE" +%m-%d-%Y)
-
           # Add the newest workout to the top using the new naming convention
-          echo "      <option value=\"wods/${DATE}.html\">${TITLE} (${FORMATTED_DATE})</option>" > archive_list.txt
+          printf '      <option value="wods/%s.html">%s (%s)</option>\n' "$DATE" "$TITLE" "$FORMATTED_DATE" > archive_list.txt
           
           cat temp_archive.txt >> archive_list.txt
           rm temp_archive.txt
@@ -141,12 +154,11 @@ jobs:
           </html>
           EOF
           
-          # Clean up the temporary file
-          rm temp_wod.html
-          
           # --- 5. COMMIT & PUSH ---
           if [ -n "$(git status --porcelain)" ]; then
-            git add index.html archive_list.txt wods/
+            git config user.name "GarageWODBot"
+            git config user.email "you@example.com"
+            git add -- index.html archive_list.txt "wods/${DATE}.html"
             git commit -m "Auto update WOD for ${DATE}"
             git push
           else
