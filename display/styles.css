@@ -208,11 +208,11 @@ h1 {
 
 @media (min-width: 44rem) {
   .section-card.paired { grid-column: auto; }
-  [data-type="conditioning"] .movements, [data-type="accessory"] .movements, .archive-list {
+  [data-type="accessory"] .movements, .archive-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: calc(var(--gap) * 2);
   }
-  :is([data-type="conditioning"], [data-type="strength"]) .movement-heading { flex-direction: column; align-items: start; }
+  [data-type="strength"] .movement-heading { flex-direction: column; align-items: start; }
 }
 
 @media (min-width: 70rem) {
